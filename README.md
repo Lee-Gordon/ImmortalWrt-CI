@@ -63,7 +63,6 @@ pon-26.11.22    Airoha 光猫
 
 **亚瑟 / 雅典娜**：除了 `/opt`，还有 LED 点阵屏（athena-led）。`factory.bin` 的写法参考了 VIKINGYFY 那套。
 
-**主题**：PON / ZWRT 用 [Vantage](https://github.com/anothaDev/luci-theme-vantage)（workflow 里 `WRT_THEME: vantage`，外加 `luci-app-vantage` 仪表盘和每终端流量统计），编译时现场 clone 进 `package/`，`Scripts/Packages.sh` 按配置名前缀命中。其它平台默认 argon（官方 feeds 自带）；想换第三方的 [7Dollar](https://github.com/itsmaiGe/luci-theme-7dollar) 就把 workflow 的 `WRT_THEME` 改成 `7dollar`（配色默认 `mist` 雾蓝，要关 ucode 模板预编译，脚本里已经处理）。
 
 ## 光猫
 
@@ -84,7 +83,6 @@ pon-26.11.22    Airoha 光猫
 
 ## 登录
 
-- 地址：Rockchip / Qualcommax `192.168.10.1`；Airoha 光猫 `192.168.86.1`；**ZTE 光猫 `192.168.5.1`**
 - root / `password`
 - WiFi `DWRT` / `12345678`
 - 主机名 `ImmortalWrt`
