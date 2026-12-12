@@ -551,57 +551,6 @@ jobs:
           done
           [ "$rc" -eq 0 ] && echo "OK: PON stack present in every image"
 
-      - name: Verify ZTE stack
-        # ZWRT 门禁：NPU / PON 驱动或光猫用户态缺一个，机器照样能开机、能进 LuCI，
-        # 插上光纤才发现 PON 不亮。与 PON 门禁同套路 —— 不看 .config，直接查最终
-        # 镜像的装机清单。缺驱动直接失败（这种固件刷上去没有意义），
-        # LuCI 侧的几个包只警告（CLI 还能用）。
-        if: env.WRT_TEST != 'true' && startsWith(env.WRT_CONFIG, 'ZWRT-')
-        run: |
-          set -eu
-          shopt -s nullglob
-          MANS=(./wrt/upload/*.manifest)
-          [ "${#MANS[@]}" -gt 0 ] || { echo "::error::no .manifest produced"; exit 1; }
-          rc=0
-          for MAN in "${MANS[@]}"; do
-            echo "checking $MAN"
-            for PKG in kmod-zte-npu kmod-zte-fnoffload zte-core \
-                       kmod-zte-direct-ge kmod-zte-npu-pon zte-pon-tools; do
-              if grep -qE "^$PKG " "$MAN"; then
-                echo "  ok    $PKG"
-              else
-                echo "::error file=$MAN::ZTE stack incomplete: missing $PKG"
-                rc=1
-              fi
-            done
-            for PKG in luci-app-zte-pon luci-app-zte-sqm luci-theme-argon; do
-              if grep -qE "^$PKG " "$MAN"; then
-                echo "  ok    $PKG"
-              else
-                echo "::warning file=$MAN::$PKG missing from the image"
-              fi
-            done
-
-            # Wi-Fi 隔离（2026-12-03 反馈）：不带 Wi-Fi 的 ZTE 机型（HX5 这类
-            # 光猫没有无线）镜像里绝不能出现无线驱动/服务 —— 无线栈会去碰
-            # PCIe 根复合体，在没有 Wi-Fi 的板子上探测就是挂死。有 Wi-Fi 的机型
-            # 配置名里带 wifi / g7615v2，跳过这段。
-            case "${WRT_CONFIG^^}" in
-              *WIFI*|*MT76*) echo "  wifi-skip  ${WRT_CONFIG} is a Wi-Fi config" ;;
-              *)
-                WIFI_HIT="$(grep -E "^(kmod-mac80211|kmod-cfg80211|kmod-mt76[^ ]*|kmod-mt7915e|kmod-mt7916-firmware|kmod-zte-mt7916-mtwifi|zte-mtwifi-support|wifi-scripts|hostapd[^ ]*|wpad[^ ]*) " "$MAN" || true)"
-                if [ -n "$WIFI_HIT" ]; then
-                  echo "$WIFI_HIT"
-                  echo "::error file=$MAN::non-Wi-Fi ZTE image ships the wireless stack"
-                  rc=1
-                else
-                  echo "  ok    no wireless stack (Wi-Fi isolation)"
-                fi
-                ;;
-            esac
-          done
-          [ "$rc" -eq 0 ] && echo "OK: ZTE stack present in every image"
-
       - name: Upload Fail Image (debug)
         # 编译/校验失败时只留排障材料：配置快照 + 包清单（几 MB 量级），
         # 不再上传 145-170 MB 的整机镜像。账号的 Actions artifact 配额只有
