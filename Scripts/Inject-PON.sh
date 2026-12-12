@@ -140,7 +140,6 @@ else
 fi
 
 # ---- 9) 首启兜底：显式关掉 fw4 flow offload ----
-# 跟 Inject-ZTE.sh 的 99-zte-flow-offload-off 同一个坑：airoha 上开 flow offload
 # 会让 nft 报 `flow offload @fb: Protocol error`，整份 ruleset 事务回滚，input
 # 链里没有 zone 分发 —— LAN 侧 DHCP/SSH/LuCI 全不通。
 # WRT-CORE 的 99-fullcone-defaults 对 airoha 只是「不开启」，升级保留配置时旧的
