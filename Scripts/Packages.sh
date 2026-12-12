@@ -189,7 +189,7 @@ fi
 cd "$PKG_PATH"
 echo "===== Custom Packages done ====="
 
-# ---- luci-theme-vantage + luci-app-vantage (ZTE / PON builds) ------------
+# ---- luci-theme-vantage + luci-app-vantage (PON builds) ------------------
 # 主题和仪表盘是两个包：
 #   luci-theme-vantage      外观
 #   luci-app-vantage        /admin/dashboard 仪表盘（登录后的首页）
