@@ -135,28 +135,6 @@ pon-*)
 	# 无 eMMC：没有 /opt 数据分区，也没有 opt-partition 脚本；不带 open-box。
 	bash "$GITHUB_WORKSPACE/Scripts/Inject-PON.sh"
 	;;
-zwrt-*)
-	# ZTE ZX279133 / ZX279132（fxfall/ZWRT）—— 设备支持全在上游树里，
-	# 这里只叠一层 CI 基线补丁（默认主题 argon，见 target-patch/zwrt/）。
-	# Inject-ZTE 里变体补丁失败会直接 exit 1（半成品不能发），这里把退出码透传，
-	# 别让 defconfig/编译在缺补丁的树上继续跑。
-	bash "$GITHUB_WORKSPACE/Scripts/Inject-ZTE.sh" || {
-		echo "::error::Inject-ZTE.sh 失败，中止（避免编出缺补丁的半成品）"
-		exit 1
-	}
-	# ---- 只保留 MTK 无线菜单（vendor mtwifi 变体）-------------------------
-	# vendor 驱动不走 nl80211，LuCI 自带「无线」页只会显示 Generic unknown；
-	# 上游另做了 MTK 页面（admin/network/mtwifi）。这里把标准无线菜单摘掉，
-	# 只留 MTK 无线菜单。开源 mt76 变体保留标准无线页，不执行本段。
-	case "${WRT_CONFIG,,}" in
-	*wifi*)
-		case "${WRT_CONFIG,,}" in
-		*mt76*) : ;;
-		*) python3 "$GITHUB_WORKSPACE/Scripts/_hide_wireless_menu.py" ;;
-		esac
-		;;
-	esac
-	;;
 *)
 	# 本仓库只维护 ARM 实机（rockchip / qualcommax）；ARMSR / x86 已整体移除。
 	echo "WARN: unknown config '$WRT_CONFIG' — no platform injection applied"
