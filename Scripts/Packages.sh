@@ -196,7 +196,7 @@ echo "===== Custom Packages done ====="
 #   luci-app-vantage-traffic  每终端吞吐统计（仪表盘的可选插件）
 # 都不是官方 feed 里的包，按需克隆后只取需要的子目录。
 case "${WRT_CONFIG,,}" in
-zwrt-*|pon-*)
+pon-*)
 	echo "== luci-theme/app-vantage =="
 	rm -rf "$TREE_ROOT/.vantage-src" "$TREE_ROOT/package/luci-theme-vantage" \
 		"$TREE_ROOT/package/luci-app-vantage" "$TREE_ROOT/package/luci-app-vantage-traffic"
