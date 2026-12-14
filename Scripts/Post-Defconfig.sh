@@ -33,6 +33,27 @@ if [ -f .config ]; then
 	fi
 fi
 
+# ---- AN758x（OpenONU）：关掉 U-Boot / TFA 包，再 defconfig 一次；断言 PON 栈 ----
+# 上游 CI 在 defconfig 之后把 uboot-airoha / arm-trusted-firmware / trusted-firmware-a
+# 关掉并再跑一次 defconfig（这几包只为「自己造 U-Boot」，我们不发 bootloader）。
+if [[ "${WRT_CONFIG^^}" == PON-* ]] && [ -f configs/common.config ]; then
+	if grep -qE '^CONFIG_PACKAGE_(uboot-airoha|arm-trusted-firmware|trusted-firmware-a)' .config; then
+		sed -i -E 's/^(CONFIG_PACKAGE_(uboot-airoha|arm-trusted-firmware|trusted-firmware-a)[^=]*)=.*/# \1 is not set/' .config
+		echo "post-defconfig: 关闭 uboot-airoha / TFA，重新 defconfig"
+		make defconfig -j$(nproc)
+	fi
+
+	missing=""
+	for sym in kmod-airoha-xpon kmod-airoha-pon-frontend airoha-ponctl airoha-pond luci-app-pon; do
+		grep -q "^CONFIG_PACKAGE_${sym}=y" .config || missing="$missing $sym"
+	done
+	if [ -n "$missing" ]; then
+		echo "::error::AN758x PON 栈缺包:$missing"
+		exit 1
+	fi
+	echo "post-defconfig: AN758x PON 栈齐全"
+fi
+
 if [[ "${WRT_CONFIG^^}" != *NOWIFI* ]]; then
 	echo "post-defconfig: not a NOWIFI config, nothing to trim"
 	exit 0

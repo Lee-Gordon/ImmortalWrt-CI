@@ -43,12 +43,20 @@ fi
 # passwall + xray-core was dropped earlier, then luci-app-openclash went too.
 # Nothing to vendor, patch, or extract for a proxy now — keep it that way.
 
-# ---- rust: disable ci-llvm (avoids the llvm-bpf host toolchain) -------------
+# ---- rust: LLVM 处理 ---------------------------------------------------------
+# immortalwrt 树：关掉 ci-llvm，避免去编 llvm-bpf 主机工具链；
+# OpenONU/AN758x 上游要求 download-ci-llvm=if-unchanged（用预编译 ci llvm，
+# 只在源码未变时生效），否则 Rust host bootstrap 会从源码编一整套 LLVM。
 RUST_FILE=$(find "$TREE_ROOT/feeds/packages/" -maxdepth 3 -type f -wholename "*/rust/Makefile" 2>/dev/null | head -1)
 if [ -n "$RUST_FILE" ] && [ -f "$RUST_FILE" ]; then
 	echo " "
-	sed -i 's/ci-llvm=true/ci-llvm=false/g' "$RUST_FILE"
-	echo "rust ci-llvm disabled!"
+	if [ -f "$TREE_ROOT/configs/common.config" ]; then
+		sed -i 's/download-ci-llvm=true/download-ci-llvm=if-unchanged/g' "$RUST_FILE"
+		echo "rust download-ci-llvm -> if-unchanged (AN758x)"
+	else
+		sed -i 's/ci-llvm=true/ci-llvm=false/g' "$RUST_FILE"
+		echo "rust ci-llvm disabled!"
+	fi
 fi
 
 # ---- rtp2httpd: make sure the versioned Makefile is the active one ----------
@@ -135,6 +143,14 @@ if [ "${WRT_THEME:-}" = "7dollar" ] && [ ! -d "$PKG_PATH/luci-theme-7dollar" ]; 
 	grep -q '^LUCI_MINIFY_UT:=0' "$PKG_PATH/luci-theme-7dollar/Makefile" || \
 		echo 'LUCI_MINIFY_UT:=0' >> "$PKG_PATH/luci-theme-7dollar/Makefile"
 	echo "luci-theme-7dollar injected (default palette = mist / blue, UT precompile off)"
+fi
+
+# ---- AN758x：摘掉 openonu 主题的强制默认（否则会把默认主题抢回 openonu）----
+# 上游 common.config 选了 luci-theme-openonu，它的 99_luci-theme-openonu 会把
+# luci.main.mediaurlbase 改成 openonu；本仓库保留的主题是 WRT_THEME（vantage），
+# 所以 AN758x 构建时删掉那个 uci-defaults（Settings.sh 另有 999-luci-theme 兜底）。
+if [ -f "$TREE_ROOT/configs/common.config" ]; then
+	rm -f "$TREE_ROOT/package/luci-theme-openonu/root/etc/uci-defaults/99_luci-theme-openonu"
 fi
 
 # ---- luci-app-pon-status：概览页的 PON 光功率/速率卡片 -----------------------

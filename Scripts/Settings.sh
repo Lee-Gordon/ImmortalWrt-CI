@@ -5,6 +5,12 @@
 # Called with CWD = the cloned source tree root ($GITHUB_WORKSPACE/wrt).
 # Receives WRT_CONFIG / WRT_TARGET via env.
 
+# OpenONU/AN758x（PON 光猫）：上游 configs/ 存在即视为该树。只保留 IP / 主题 /
+# 自定义包三类定制，其余配置与注入一律遵循上游（不再跑 Inject-PON / Inject-ITV）。
+AN758X=0
+[[ "${WRT_CONFIG^^}" == PON-* ]] && [ -f ./configs/common.config ] && AN758X=1
+if [ "$AN758X" = 1 ]; then echo "OpenONU/AN758x 树：只做 IP / 主题 / 自定义包定制"; fi
+
 # ---- default theme + IP + hostname + timezone ----
 sed -i "/attendedsysupgrade/d" $(find ./feeds/luci/collections/ -type f -name "Makefile" 2>/dev/null) 2>/dev/null
 sed -i "s/luci-theme-bootstrap/luci-theme-$WRT_THEME/g" $(find ./feeds/luci/collections/ -type f -name "Makefile" 2>/dev/null) 2>/dev/null
@@ -47,9 +53,12 @@ echo "CONFIG_PACKAGE_luci-theme-$WRT_THEME=y" >> ./.config
 # ---- apk feed = official (snapshots) ----
 # dependency chain: IMAGEOPT -> VERSIONOPT -> VERSION_REPO (all three required,
 # otherwise kconfig silently drops the repo and the source never takes effect).
+# AN758x 保持上游自己的 VERSION_DIST / VERSION_REPO（OpenONU），不指向 immortalwrt 源。
+if [ "$AN758X" != 1 ]; then
 echo 'CONFIG_IMAGEOPT=y' >> ./.config
 echo 'CONFIG_VERSIONOPT=y' >> ./.config
 echo 'CONFIG_VERSION_REPO="https://downloads.immortalwrt.org/snapshots"' >> ./.config
+fi
 
 # ---- manual package tweaks ----
 if [ -n "$WRT_PACKAGE" ]; then
@@ -69,6 +78,7 @@ exit 0
 EOF
 chmod +x "$UDIR/00-clean-apk-feeds"
 
+if [ "$AN758X" != 1 ]; then
 # ---- DHCP 池：从 .2 开始，依次分配 -----------------------------------------
 # OpenWrt 默认 start=100 / limit=150（.100–.249），用久了地址看着乱。
 # 这里改成 .2 起、放到 .249（limit=248），并按 start 顺序发号。
@@ -103,13 +113,30 @@ fi
 exit 0
 EOF
 chmod +x "$UDIR/98-ipv6-relay"
+fi
+
+# ---- AN758x: 默认主题（压过上游 openonu 主题的 99_luci-theme-openonu）----
+if [ "$AN758X" = 1 ]; then
+	cat > "$UDIR/999-luci-theme" <<EOF
+#!/bin/sh
+uci -q set luci.main.mediaurlbase='/luci-static/$WRT_THEME'
+uci -q commit luci
+exit 0
+EOF
+	chmod +x "$UDIR/999-luci-theme"
+	echo "AN758x: default theme -> $WRT_THEME"
+fi
 
 # ==============================================================================
 # ITV (IPTV) multicast — firmware-fixed into the firewall
 #   zone lives in the shipped /etc/config/firewall (see target-patch/itv/),
 #   uci-defaults + hotplug guarantee route + IGMPv2 at runtime.
 # ==============================================================================
-bash "$GITHUB_WORKSPACE/Scripts/Inject-ITV.sh"
+if [ "$AN758X" != 1 ]; then
+	bash "$GITHUB_WORKSPACE/Scripts/Inject-ITV.sh"
+else
+	echo "AN758x: 跳过 Inject-ITV（遵循上游，luci-app-iptv 已在上游 common.config）"
+fi
 
 # ==============================================================================
 # Platform specific injection
@@ -130,10 +157,16 @@ case "$CFG_LC" in
 	bash "$GITHUB_WORKSPACE/Scripts/Inject-JDCLOUD.sh"
 	;;
 pon-*)
-	# Airoha PON ONT —— 设备树/board.d/UBI 布局都由 ponwrt 上游负责，
-	# 这里只补两个小东西：概览温度（/sbin/tempinfo）和 hardware 页空值兜底。
-	# 无 eMMC：没有 /opt 数据分区，也没有 opt-partition 脚本；不带 open-box。
-	bash "$GITHUB_WORKSPACE/Scripts/Inject-PON.sh"
+	if [ "$AN758X" = 1 ]; then
+		# OpenONU/AN758x：PON 驱动/用户态/补丁全部由上游负责（package/pon +
+		# scripts/patch-feeds.py），这里只保留 IP / 主题 / 自定义包三项定制。
+		# 旧 ponwrt 专用的 Inject-PON 不再套用。
+		echo "AN758x: 跳过 Inject-PON（遵循上游）"
+	else
+		# 旧 ponwrt 树 —— 设备树/board.d/UBI 布局由上游负责，
+		# 这里只补两个小东西：概览温度（/sbin/tempinfo）和 hardware 页空值兜底。
+		bash "$GITHUB_WORKSPACE/Scripts/Inject-PON.sh"
+	fi
 	;;
 *)
 	# 本仓库只维护 ARM 实机（rockchip / qualcommax）；ARMSR / x86 已整体移除。

@@ -296,6 +296,16 @@ jobs:
 
           ./scripts/feeds install -a
 
+          # OpenONU/AN758x 上游自带 feeds 兼容补丁（luci fullcone / upnp / sysupgrade /
+          # ttyd / rust LLVM 目标裁剪），必须在 feeds 装完后、defconfig 前执行；
+          # --strict 下锚点对不上会直接失败，避免在缺补丁的树上继续编。
+          if [ -f ./scripts/patch-feeds.py ]; then
+            python3 ./scripts/patch-feeds.py --strict || {
+              echo "::error::scripts/patch-feeds.py 失败，中止"
+              exit 1
+            }
+          fi
+
       - name: Custom Packages
         run: |
           # NOTE: runs with CWD = <tree>/package (see Scripts/Packages.sh)
@@ -305,7 +315,22 @@ jobs:
         run: |
           cd ./wrt/
 
-          if [[ "${WRT_CONFIG,,}" == *"test"* ]]; then
+          if [[ "${WRT_CONFIG^^}" == PON-* ]] && [ -f ./configs/common.config ]; then
+            # OpenONU/AN758x：整套配置以上游 configs/ 为准（全量包清单 + Linux 7.4），
+            # 本仓库的 Config/PON-*.txt 只保留 target 段与「全量设备列表」。
+            echo "source: OpenONU/AN758x — use upstream configs/*.config"
+            cat ./configs/common.config >> .config
+            [ -f ./configs/kernel-7.4.config ] && cat ./configs/kernel-7.4.config >> .config
+            case "$WRT_CONFIG" in
+              PON-AN7581) [ -f ./configs/xg040gmd.config ] && cat ./configs/xg040gmd.config >> .config ;;
+              PON-AN7583) [ -f ./configs/xg040gmf.config ] && cat ./configs/xg040gmf.config >> .config ;;
+            esac
+            cat "$GITHUB_WORKSPACE/Config/$WRT_CONFIG.txt" >> .config
+            # 上游 CI 同样做：去掉 U-Boot 相关 ARTIFACTS（preloader / bl31），不发布 bootloader
+            for mk in target/linux/airoha/image/an7581.mk target/linux/airoha/image/an7583.mk; do
+              [ -f "$mk" ] && sed -i '/^[[:space:]]*ARTIFACT\//d; /^[[:space:]]*ARTIFACTS[[:space:]]*:=/d' "$mk"
+            done
+          elif [[ "${WRT_CONFIG,,}" == *"test"* ]]; then
             cat $GITHUB_WORKSPACE/Config/$WRT_CONFIG.txt >> .config
           else
             # GENERAL first (global defaults), device config last so a device
@@ -422,7 +447,12 @@ jobs:
         timeout-minutes: 240
         run: |
           cd ./wrt/
-          make -j$(nproc) || make -j1 V=s
+          if [ -f ./configs/common.config ]; then
+            # AN758x：Rust host 在 CI=true 时会 bootstrap panic，按上游 workflow unset
+            env -u CI -u GITHUB_ACTIONS make -j$(nproc) || env -u CI -u GITHUB_ACTIONS make -j1 V=s
+          else
+            make -j$(nproc) || make -j1 V=s
+          fi
 
       - name: Machine Information
         run: |

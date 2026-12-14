@@ -10,7 +10,7 @@
 | Hugsun RT28 | rk3528 | 同上，外加 `target-patch/rt28` 里的补丁 |
 | 京东云 亚瑟 RE-SS-01 | ipq6000 | 同上 |
 | 京东云 雅典娜 RE-CS-02 | ipq6010 | 同上 |
-| Nokia XG-040G-MF、FiberHome HG5585F 等光猫 | Airoha AN7581 / AN7583 | `pbs05/ponwrt` |
+| Nokia XG-040G-MD/MF、FiberHome HG5585F/HG5580A 等光猫 | Airoha AN7581 / AN7583 | `OpenONU/AN758x` |
 
 光猫的源码不一样，原因写在下面「光猫」那一节。
 
@@ -26,7 +26,7 @@ Actions → 选 workflow → Run workflow。
 |---|---|
 | `RK-ALL` | R28S-WIFI、R28S-NOWIFI、RT28 |
 | `QCA-ALL` | 亚瑟、雅典娜各两个变体 |
-| `PON-ALL` | 光猫，默认只编 `PON-AN7583` |
+| `PON-ALL` | 光猫，默认编 `PON-AN7581` + `PON-AN7583`（各编上游全量设备） |
 | `WRT-TEST` | 单个配置试跑 |
 | `Auto-Clean` | 每天清旧 Release，清完顺带重编一轮 |
 | `Cache-Clean` | 每周清 ccache |
@@ -66,20 +66,24 @@ pon-26.11.22    Airoha 光猫
 
 ## 光猫
 
-光猫用 [pbs05/ponwrt](https://github.com/pbs05/ponwrt)，不是官方 immortalwrt。PON 的驱动和用户态（`airoha-ponctl`、`airoha-pond`、`luci-app-pon`）只在它那两个 feed 里，换别的分支编出来是空的 —— 试过 Loong1996 那棵树，defconfig 之后这几个包一个都没有。
+光猫用 [OpenONU/AN758x](https://github.com/OpenONU/AN758x)，基于官方 OpenWrt 的 AN7581/AN7583 ONU 固件树。PON 驱动（`airoha-xpon` / `airoha-pon-frontend`）、用户态（`airoha-ponctl` / `airoha-pond` / `luci-app-pon`）、硬件补丁、FullCone、DAE 都在它树里，并自带 `scripts/patch-feeds.py`（luci fullcone / upnp / ttyd / rust 裁剪）。
+
+构建方式（**配置以上游为准**）：
+
+- **配置**：WRT-CORE 在 `Custom Settings` 里把上游 `configs/common.config` + `configs/kernel-7.4.config` + `configs/xg040gmd.config`（AN7581）/ `configs/xg040gmf.config`（AN7583）依次拼进 `.config`；包清单、内核（Linux 7.4-rc6）、调优全部沿用上游。本仓库的 `Config/PON-AN7581.txt` / `PON-AN7583.txt` 只写 target 段和**全量设备列表**（对应上游 `build-firmware.yml` 的 14 + 2 台）。
+- **定制只有三项**：IP（`192.168.86.1`）、主题（vantage，含 `luci-app-vantage` 仪表盘）、自定义包（`WRT_PACKAGE` 输入 + `Packages.sh` 的 `luci-app-pon-status`）。
+- **其他遵循上游**：feeds 装完自动跑 `scripts/patch-feeds.py --strict`；defconfig 前按上游做法去掉 `ARTIFACTS`，defconfig 后关闭 `uboot-airoha` / `arm-trusted-firmware` / `trusted-firmware-a` 再跑一次 defconfig；编译时 `env -u CI -u GITHUB_ACTIONS`（Rust host bootstrap 在 CI=true 下会 panic）；rust 用 `download-ci-llvm=if-unchanged`。旧 ponwrt 时代的 `Inject-PON.sh` / `Inject-ITV.sh`、DHCP 池 / IPv6 relay 的 uci-defaults、immortalwrt 的 apk 源对 AN758x **不再套用**。
+- **主题**：上游 `luci-theme-openonu` 的 `99_luci-theme-openonu` 会把默认主题抢回 openonu，AN758x 构建时删掉它；`Settings.sh` 再加 `999-luci-theme` 把默认主题固定成 `WRT_THEME`。
+- **门禁**：`Post-Defconfig.sh` 查 `.config` 里 PON 栈（`kmod-airoha-xpon` / `kmod-airoha-pon-frontend` / `airoha-ponctl` / `airoha-pond` / `luci-app-pon`），编完由 WRT-CORE 的 `Verify PON stack` 查最终 `.manifest`，缺包直接失败不发 Release。
 
 几件跟硬件有关的账：
 
-- **1G 内存**：ponwrt 自带的 U-Boot 只会把 DTS 里的 512M 报给内核，1G 的机器也只认一半。设备上的 FIP 换成了 [Loong1996](https://github.com/Loong1996/ImmortalWrt-Airoha) 发的 `an7583-nokia-xg-040g-mf-bl31-uboot.fip`（带 DRAM 地址回绕探测），串口能看到 `dram: 1024 MiB probed`，内核 `Memory: 948640K/1048576K`。固件本身不用按容量分档。
 - **不挂载**：光猫没有 eMMC，也没有独立数据分区，所以不装 block-mount / automount / mmc-utils / f2fs-tools 那一串，也没有 `/opt` 脚本。
 - **不带 open-box**：那个面板要解到 `/opt`，光猫上没意义。
-- **flow offload 会让防火墙挂掉**：airoha 上开 `flow_offloading` 时，`nft` 会报 `flow offload @fb: Protocol error`，整份规则事务回滚，fw4 只剩半套 —— input 链里没有 zone 分发，LAN 侧的 DHCP、SSH、LuCI 全不通。WRT-CORE 的 `99-fullcone-defaults` 对 airoha 只是「不开启」，所以 Inject-PON 再补一个 `99-pon-flow-offload-off` 首启显式置 0（升级保留配置也覆盖），其它平台照旧。
-- **PPE 64K 表补丁默认不打**：`target-patch/pon/931-*.patch` 把 DRAM 表从 16K 扩到 64K，12-05 实机刷完出现「网口灯全灭、拿不到 IP」，已改成 opt-in —— 构建时设 `PON_PPE_64K=1` 才装，默认用上游表。
-- **温度**：镜像里补了 `/sbin/tempinfo`，概览会显示 CPU 和光模块温度。
+- **不发布 bootloader**：镜像只出 `.itb`（`squashfs-sysupgrade.itb` + `initramfs-recovery.itb`），preloader / bl31 不编不发。
 - **ri / bosa**：这两个 UBI 卷存 MAC、SN 和光模块校准，重建 UBI 会清空。清空之后 `ponctl status` 显示 `serial_configured: 0`、`calibration: missing`，PON 注册不上，得从整片备份写回去。
 
 刷机按上游流程：U-Boot 网页「刷写系统」刷 `.itb`，救砖用同名的 `-initramfs-recovery.itb`。
-
 
 ## 登录
 
@@ -91,7 +95,8 @@ pon-26.11.22    Airoha 光猫
 
 ```
 .github/workflows/   WRT-CORE.yml 是编译核心，其它只是传参数调它
-Config/              每个配置一个 txt；GENERAL.txt 拼在前面，PON 用 GENERAL-PON.txt
+Config/              每个配置一个 txt；GENERAL.txt 拼在前面（PON 现改用上游 configs/，
+                     GENERAL-PON.txt 仅作旧 ponwrt 树的遗留后备）
 Scripts/             Settings.sh 管默认值，Packages.sh 管第三方包，Inject-*.sh 是各平台注入
 target-patch/        各平台的增量文件：dts、init.d、uci-defaults
 ```

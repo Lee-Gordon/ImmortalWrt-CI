@@ -1,23 +1,23 @@
 # SPDX-License-Identifier: MIT
-# Airoha PON ONT (Nokia XG-040G-MF / FiberHome 等) build matrix.
+# Airoha PON ONT (Nokia XG-040G-MD/MF、FiberHome HG5585F/HG5580A 等) build matrix.
 #
-# Devices : AN7583 — Nokia XG-040G-MF (UBI)
-#           AN7581 — FiberHome / Nokia / Gemtek / UnionMan / ZNXT / H3C
-# Source  : pbs05/ponwrt @ master
-#           ImmortalWrt 派生树，带 openwrt-pon-drivers / openwrt-pon-userspace 两个 feed
-#           （PON 驱动 + airoha-ponctl/pond + luci-app-pon 只在这棵树里有）
-# Config  : Config/GENERAL-PON.txt + Config/PON-<SoC>.txt
-#           （无 eMMC → 不做 /opt 数据分区挂载；不带 open-box；flow offload 首启显式关闭）
+# Devices : AN7583 — Nokia XG-040G-MF (UBI)、FiberHome HG5580A / HG5380A (UBI)
+#           AN7581 — Nokia XG-040G-MD/TF、Gemtek XG2010G、FiberHome HG5382A/HG5585F/
+#                    AN4475-G2、ZNXT ZN504XG-D/ZN515XG-D、UnionMan UNG00A、H3C HM2004-DU
+# Source  : OpenONU/AN758x @ main
+#           基于官方 OpenWrt 的 AN7581/AN7583 ONU 树，PON 驱动（airoha-xpon /
+#           airoha-pon-frontend）与用户态（airoha-ponctl / airoha-pond / luci-app-pon）、
+#           AN758x 硬件补丁、FullCone、DAE 都在树内。
+# Config  : 以上游 configs/ 为准（WRT-CORE 自动拼 configs/common.config +
+#           configs/kernel-7.4.config + configs/xg040gm*.config）；本仓库
+#           Config/PON-*.txt 只留 target 段与「全量设备列表」。
+# 定制    : 只有三项 —— IP、主题（vantage）、自定义包。
+# Build   : 原生 runner（apt 装依赖），不走 docker / 容器。
+#           上游自带 scripts/patch-feeds.py（luci fullcone / upnp / ttyd / rust 裁剪），
+#           WRT-CORE 在 feeds 装好后自动执行；编译时 unset CI（Rust host bootstrap）。
 #
-# 内存容量：ponwrt 自带的 U-Boot 的 dram_init() 只读 DTS 里的 512M 保底值再 fixup
-# 给内核，1G 颗粒会被摁回 512M。设备上的 FIP 已经换成 Loong1996/ImmortalWrt-Airoha
-# 发布的 an7583-nokia-xg-040g-mf-bl31-uboot.fip（带 DRAM 地址回绕探测），
-# 串口实测 "dram: 1024 MiB probed ... 1 GiB"、内核 Memory: 948640K/1048576K。
-# 所以固件本身不需要按容量分档 —— 只要 bootloader 是那一版就行。
-#
-# 注意：Loong1996/immortalwrt 那棵树虽然也有 airoha 支持，但它**不带 PON 用户态**
-# （实测 defconfig 后 CONFIG_PACKAGE_airoha-ponctl / airoha-pond / luci-app-pon
-# 全是空的），所以源码仍然用 ponwrt。
+# 产物：openonu-airoha-<an7581|an7583>-<device>-squashfs-sysupgrade.itb
+#       + 同名 initramfs-recovery.itb（U-Boot Web 恢复用）
 
 name: PON-ALL
 
@@ -53,9 +53,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        CONFIG: ${{ fromJSON(inputs.CONFIGS || '["PON-AN7583"]') }}
-        SOURCE: [pbs05/ponwrt]
-        BRANCH: [master]
+        CONFIG: ${{ fromJSON(inputs.CONFIGS || '["PON-AN7581","PON-AN7583"]') }}
+        SOURCE: [OpenONU/AN758x]
+        BRANCH: [main]
 
     uses: ./.github/workflows/WRT-CORE.yml
     with:
