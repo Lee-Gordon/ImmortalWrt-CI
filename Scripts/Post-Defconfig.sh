@@ -52,6 +52,15 @@ if [[ "${WRT_CONFIG^^}" == PON-* ]] && [ -f configs/common.config ]; then
 		exit 1
 	fi
 	echo "post-defconfig: AN758x PON 栈齐全"
+
+	# 内核固定用上游的测试版 7.4（configs/kernel-7.4.config -> CONFIG_TESTING_KERNEL=y）
+	if ! grep -q '^CONFIG_TESTING_KERNEL=y' .config; then
+		echo "::error::AN758x 未选中 CONFIG_TESTING_KERNEL=y（应为 Linux 7.4）"
+		exit 1
+	fi
+	KVER=$(grep -oP '^KERNEL_TESTING_PATCHVER:=\K.*' target/linux/airoha/Makefile 2>/dev/null)
+	echo "post-defconfig: AN758x kernel = $KVER (testing)"
+	[ "$KVER" = "7.4" ] || { echo "::error::AN758x KERNEL_TESTING_PATCHVER=$KVER，应为 7.4"; exit 1; }
 fi
 
 if [[ "${WRT_CONFIG^^}" != *NOWIFI* ]]; then

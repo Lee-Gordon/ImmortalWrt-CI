@@ -115,16 +115,11 @@ EOF
 chmod +x "$UDIR/98-ipv6-relay"
 fi
 
-# ---- AN758x: 默认主题（压过上游 openonu 主题的 99_luci-theme-openonu）----
+# ---- AN758x: 默认主题就用上游自带的 luci-theme-openonu ----
+# 不再写 999-luci-theme 覆盖 luci.main.mediaurlbase，上游的
+# 99_luci-theme-openonu 原样保留即可（WRT_THEME 已设为 openonu）。
 if [ "$AN758X" = 1 ]; then
-	cat > "$UDIR/999-luci-theme" <<EOF
-#!/bin/sh
-uci -q set luci.main.mediaurlbase='/luci-static/$WRT_THEME'
-uci -q commit luci
-exit 0
-EOF
-	chmod +x "$UDIR/999-luci-theme"
-	echo "AN758x: default theme -> $WRT_THEME"
+	echo "AN758x: 保留上游默认主题 luci-theme-openonu"
 fi
 
 # ==============================================================================
