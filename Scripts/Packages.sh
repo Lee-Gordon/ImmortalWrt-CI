@@ -59,6 +59,20 @@ if [ -n "$RUST_FILE" ] && [ -f "$RUST_FILE" ]; then
 	fi
 fi
 
+# ---- aic8800：适配 6.18 mac80211 的 CIP 新 key API -----------------------
+# immortalwrt 的 mac80211 subsys 补丁（606 CIP）把 cfg80211_ops 的
+# add_key/get_key/del_key 的 bool pairwise 换成了 enum nl80211_key_type；
+# 外部驱动 aic8800（Radxa 源）还没跟进，R28S-WIFI/NOWIFI 都会在
+# rwnx_main.c 的 cfg80211_ops 初始化处因函数指针类型不兼容编译失败。
+# 这里给包补一个 patch：BUILD_OPENWRT 下换用 enum nl80211_key_type，
+# 函数体内再折算回 bool pairwise 传给 rwnx_send_key_add。
+AIC8800_DIR=$(find "$TREE_ROOT/package" -maxdepth 4 -type d -name aic8800 2>/dev/null | grep -E '/kernel/aic8800$' | head -1)
+if [ -n "$AIC8800_DIR" ] && [ -f "$GITHUB_WORKSPACE/target-patch/aic8800/021-wireless-6.18-key-type.patch" ]; then
+	mkdir -p "$AIC8800_DIR/patches"
+	cp -f "$GITHUB_WORKSPACE/target-patch/aic8800/021-wireless-6.18-key-type.patch" "$AIC8800_DIR/patches/"
+	echo "aic8800: 021-wireless-6.18-key-type.patch injected"
+fi
+
 # ---- rtp2httpd: make sure the versioned Makefile is the active one ----------
 for D in rtp2httpd luci-app-rtp2httpd; do
 	for BASE in "$PKG_PATH" "$TREE_ROOT/feeds/packages/net" "$TREE_ROOT/feeds/luci/applications"; do

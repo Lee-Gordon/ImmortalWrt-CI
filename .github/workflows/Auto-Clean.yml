@@ -5,7 +5,7 @@ name: Auto-Clean
 
 on:
   schedule:
-    - cron: 0 22 * * *
+    - cron: 0 9 * * *  # 北京时间 17:00
   workflow_dispatch:
 
 permissions: write-all
