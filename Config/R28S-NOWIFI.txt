@@ -9,6 +9,9 @@
 # WRT-CORE "Verify no-WiFi image" step greps the final .manifest so a wireless
 # package can never sneak back into this variant.
 
+# 显式选中 R28S 复用的 Zero2 U-Boot 包（镜像 pine64-img 要 dd 这个 bin）
+CONFIG_PACKAGE_u-boot-nanopi-zero2-rk3528=y
+
 #--- target ---
 CONFIG_TARGET_rockchip=y
 CONFIG_TARGET_rockchip_armv8=y

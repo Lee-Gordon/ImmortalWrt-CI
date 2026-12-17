@@ -91,7 +91,7 @@ fi
 # Without this, pine64-img cannot find nanopi-zero2-rk3528-u-boot-rockchip.bin,
 # because that U-Boot's BUILD_DEVICES only lists friendlyarm_nanopi-zero2.
 UBOOT_MK="./package/boot/uboot-rockchip/Makefile"
-if [ -f "$UBOOT_MK" ] && ! grep -A3 "define U-Boot/nanopi-zero2-rk3528" "$UBOOT_MK" | grep -q "friendlyarm_nanopi-r28s"; then
+if [ -f "$UBOOT_MK" ] && ! awk '/define U-Boot\/nanopi-zero2-rk3528/{f=1} f{print} f&&/^endef/{exit}' "$UBOOT_MK" | grep -q "friendlyarm_nanopi-r28s"; then
 	sed -i '/define U-Boot\/nanopi-zero2-rk3528/,/endef/ s/friendlyarm_nanopi-zero2$/friendlyarm_nanopi-zero2 \\\n    friendlyarm_nanopi-r28s/' "$UBOOT_MK"
 	echo "[3] nanopi-zero2-rk3528 U-Boot BUILD_DEVICES += r28s"
 	grep -A5 "define U-Boot/nanopi-zero2-rk3528" "$UBOOT_MK" | head -8

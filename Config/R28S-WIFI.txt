@@ -2,6 +2,9 @@
 # Source : immortalwrt/immortalwrt @ master (official)
 # Image  : immortalwrt-rockchip-armv8-friendlyarm_nanopi-r28s-squashfs-sysupgrade.img.gz
 
+# 显式选中 R28S 复用的 Zero2 U-Boot 包（镜像 pine64-img 要 dd 这个 bin）
+CONFIG_PACKAGE_u-boot-nanopi-zero2-rk3528=y
+
 #--- target ---
 CONFIG_TARGET_rockchip=y
 CONFIG_TARGET_rockchip_armv8=y

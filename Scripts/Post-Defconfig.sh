@@ -63,6 +63,16 @@ if [[ "${WRT_CONFIG^^}" == PON-* ]] && [ -f configs/common.config ]; then
 	[ "$KVER" = "7.4" ] || { echo "::error::AN758x KERNEL_TESTING_PATCHVER=$KVER，应为 7.4"; exit 1; }
 fi
 
+# R28S 镜像配方（pine64-img）会 dd nanopi-zero2-rk3528-u-boot-rockchip.bin，
+# 对应的 U-Boot 包必须在 .config 里显式选中，否则编译阶段直接跳过、生成镜像时缺文件。
+if [[ "${WRT_CONFIG^^}" == *R28S* ]]; then
+	grep -q '^CONFIG_PACKAGE_u-boot-nanopi-zero2-rk3528=y' .config || {
+		echo "::error::R28S 未选中 u-boot-nanopi-zero2-rk3528（镜像会缺 U-Boot）"
+		exit 1
+	}
+	echo "post-defconfig: R28S u-boot-nanopi-zero2-rk3528 selected"
+fi
+
 if [[ "${WRT_CONFIG^^}" != *NOWIFI* ]]; then
 	echo "post-defconfig: not a NOWIFI config, nothing to trim"
 	exit 0
