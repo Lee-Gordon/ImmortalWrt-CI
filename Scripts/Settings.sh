@@ -134,6 +134,26 @@ else
 fi
 
 # ==============================================================================
+# rockchip U-Boot 兜底：上游 2026-12-15 合并后 package/boot/uboot-rockchip/Makefile
+# 的 Build/InstallDev 改成优先按 UBOOT_IMAGE 拷贝，但 U-Boot/Default 里
+# UBOOT_IMAGE:=u-boot-rockchip.bin 在合并冲突中丢了（官方 OpenWrt 仍在），
+# 结果默认的 u-boot.bin 顶替了组合镜像，镜像阶段 dd 找不到
+# <variant>-u-boot-rockchip.bin。这里按官方版补回默认值。
+# ==============================================================================
+UB_MK="./package/boot/uboot-rockchip/Makefile"
+if [ -f "$UB_MK" ] && ! awk '/^define U-Boot\/Default$/{f=1} f&&/^endef$/{exit} f{print}' "$UB_MK" | grep -q 'UBOOT_IMAGE'; then
+	awk '
+		/^define U-Boot\/Default$/ { inblk = 1 }
+		inblk && /BUILD_TARGET:=rockchip/ { print; print "  UBOOT_IMAGE:=u-boot-rockchip.bin"; next }
+		inblk && /^endef$/ { inblk = 0 }
+		{ print }
+	' "$UB_MK" > "$UB_MK.tmp" && mv "$UB_MK.tmp" "$UB_MK"
+	echo "uboot-rockchip: restored UBOOT_IMAGE:=u-boot-rockchip.bin in U-Boot/Default"
+else
+	echo "uboot-rockchip: UBOOT_IMAGE already present or Makefile missing, skip"
+fi
+
+# ==============================================================================
 # Platform specific injection
 # ==============================================================================
 CFG_LC="${WRT_CONFIG,,}"
