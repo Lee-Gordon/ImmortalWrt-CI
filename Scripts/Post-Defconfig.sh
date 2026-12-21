@@ -61,6 +61,20 @@ if [[ "${WRT_CONFIG^^}" == PON-* ]] && [ -f configs/common.config ]; then
 	KVER=$(grep -oP '^KERNEL_TESTING_PATCHVER:=\K.*' target/linux/airoha/Makefile 2>/dev/null)
 	echo "post-defconfig: AN758x kernel = $KVER (testing)"
 	[ "$KVER" = "7.4" ] || { echo "::error::AN758x KERNEL_TESTING_PATCHVER=$KVER，应为 7.4"; exit 1; }
+
+	# 上一个 PON 版本的主题是 Vantage 1.3.7（含仪表盘/流量统计）；缺包时直接失败，
+	# 别让 kconfig 静默丢掉包后还发一个没有主题的 Release。
+	if [ "${WRT_THEME:-}" = "vantage" ]; then
+		missing=""
+		for sym in luci-theme-vantage luci-app-vantage luci-app-vantage-traffic; do
+			grep -q "^CONFIG_PACKAGE_${sym}=y" .config || missing="$missing $sym"
+		done
+		if [ -n "$missing" ]; then
+			echo "::error::AN758x Vantage 主题缺包:$missing"
+			exit 1
+		fi
+		echo "post-defconfig: AN758x Vantage 主题 + 仪表盘齐全"
+	fi
 fi
 
 # R28S 镜像配方（pine64-img）会 dd nanopi-zero2-rk3528-u-boot-rockchip.bin，

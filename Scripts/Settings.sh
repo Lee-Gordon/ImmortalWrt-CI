@@ -49,6 +49,10 @@ echo "default root password set to 'password'!"
 echo "CONFIG_PACKAGE_luci=y" >> ./.config
 echo "CONFIG_LUCI_LANG_zh_Hans=y" >> ./.config
 echo "CONFIG_PACKAGE_luci-theme-$WRT_THEME=y" >> ./.config
+if [ "$WRT_THEME" = "vantage" ]; then
+	echo "CONFIG_PACKAGE_luci-app-vantage=y" >> ./.config
+	echo "CONFIG_PACKAGE_luci-app-vantage-traffic=y" >> ./.config
+fi
 
 # ---- apk feed = official (snapshots) ----
 # dependency chain: IMAGEOPT -> VERSIONOPT -> VERSION_REPO (all three required,
@@ -115,11 +119,16 @@ EOF
 chmod +x "$UDIR/98-ipv6-relay"
 fi
 
-# ---- AN758x: 默认主题就用上游自带的 luci-theme-openonu ----
-# 不再写 999-luci-theme 覆盖 luci.main.mediaurlbase，上游的
-# 99_luci-theme-openonu 原样保留即可（WRT_THEME 已设为 openonu）。
+# ---- AN758x: 默认主题（压过上游 openonu 主题的 99_luci-theme-openonu）----
 if [ "$AN758X" = 1 ]; then
-	echo "AN758x: 保留上游默认主题 luci-theme-openonu"
+	cat > "$UDIR/999-luci-theme" <<EOF
+#!/bin/sh
+uci -q set luci.main.mediaurlbase='/luci-static/$WRT_THEME'
+uci -q commit luci
+exit 0
+EOF
+	chmod +x "$UDIR/999-luci-theme"
+	echo "AN758x: default theme -> $WRT_THEME"
 fi
 
 # ==============================================================================

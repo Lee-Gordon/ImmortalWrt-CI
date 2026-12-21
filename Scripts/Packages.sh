@@ -159,9 +159,13 @@ if [ "${WRT_THEME:-}" = "7dollar" ] && [ ! -d "$PKG_PATH/luci-theme-7dollar" ]; 
 	echo "luci-theme-7dollar injected (default palette = mist / blue, UT precompile off)"
 fi
 
-# ---- AN758x：保留上游 openonu 主题的 uci-defaults 原样不动 ----
-# 主题就用上游默认的 luci-theme-openonu（common.config 已选包），
-# 不再删除 99_luci-theme-openonu，也不覆盖 luci.main.mediaurlbase。
+# ---- AN758x：摘掉 openonu 主题的强制默认（否则会把默认主题抢回 openonu）----
+# 上游 common.config 选了 luci-theme-openonu，它的 99_luci-theme-openonu 会把
+# luci.main.mediaurlbase 改成 openonu；本仓库用的是 WRT_THEME（vantage），
+# 所以 AN758x 构建时删掉那个 uci-defaults（Settings.sh 另有 999-luci-theme 兜底）。
+if [ "${WRT_THEME:-}" != "openonu" ] && [ -f "$TREE_ROOT/configs/common.config" ]; then
+	rm -f "$TREE_ROOT/package/luci-theme-openonu/root/etc/uci-defaults/99_luci-theme-openonu"
+fi
 
 # ---- luci-app-pon-status：概览页的 PON 光功率/速率卡片 -----------------------
 # 来自 naoki66/OpenWrt_ONU_CONFIG（pbs05 pon 用户态的一个超集），只取这一个包：
@@ -223,14 +227,11 @@ echo "===== Custom Packages done ====="
 # 都不是官方 feed 里的包，按需克隆后只取需要的子目录。
 case "${WRT_CONFIG,,}" in
 pon-*)
-	if [ -f "$TREE_ROOT/configs/common.config" ]; then
-		echo "== AN758x：跳过 vantage，使用上游默认 openonu 主题 =="
-		break
-	fi
 	echo "== luci-theme/app-vantage =="
 	rm -rf "$TREE_ROOT/.vantage-src" "$TREE_ROOT/package/luci-theme-vantage" \
 		"$TREE_ROOT/package/luci-app-vantage" "$TREE_ROOT/package/luci-app-vantage-traffic"
-	if git clone -q --depth=1 --single-branch \
+	# 按上一个 PON 版本（pon-26.12.12）的 manifest 固定到 v1.3.7，不能跟 main 漂。
+	if git clone -q --depth=1 --single-branch --branch v1.3.7 \
 		https://github.com/anothaDev/luci-theme-vantage.git "$TREE_ROOT/.vantage-src"; then
 		for d in luci-theme-vantage luci-app-vantage luci-app-vantage-traffic; do
 			if [ -d "$TREE_ROOT/.vantage-src/$d" ]; then
