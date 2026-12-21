@@ -26,3 +26,11 @@ CONFIG_AIC8800_SDIO_BT_SUPPORT=y
 
 #--- second port: RTL8111H on PCIe (r8169 must be built in as well) ---
 CONFIG_PACKAGE_kmod-r8169=y
+
+#--- honk: kernel BTF (ImmortalWrt generic config leaves it off) ---
+CONFIG_KERNEL_DEBUG_INFO_BTF=y
+
+#--- honk runtime deps ---
+CONFIG_PACKAGE_kmod-nft-queue=y
+CONFIG_PACKAGE_kmod-nft-tproxy=y
+CONFIG_PACKAGE_kmod-tun=y
