@@ -159,16 +159,8 @@ if [ "${WRT_THEME:-}" = "7dollar" ] && [ ! -d "$PKG_PATH/luci-theme-7dollar" ]; 
 	echo "luci-theme-7dollar injected (default palette = mist / blue, UT precompile off)"
 fi
 
-# ---- AN758x：摘掉 openonu 主题的强制默认（否则会把默认主题抢回 openonu）----
-# 上游 common.config 选了 luci-theme-openonu，它的 99_luci-theme-openonu 会把
-# luci.main.mediaurlbase 改成 openonu；本仓库用的是 WRT_THEME（vantage），
-# 所以 AN758x 构建时删掉那个 uci-defaults（Settings.sh 另有 999-luci-theme 兜底）。
-if [ "${WRT_THEME:-}" != "openonu" ] && [ -f "$TREE_ROOT/configs/common.config" ]; then
-	rm -f "$TREE_ROOT/package/luci-theme-openonu/root/etc/uci-defaults/99_luci-theme-openonu"
-fi
-
 # ---- luci-app-pon-status：概览页的 PON 光功率/速率卡片 -----------------------
-# 来自 naoki66/OpenWrt_ONU_CONFIG（pbs05 pon 用户态的一个超集），只取这一个包：
+# 来自 naoki66/OpenWrt_ONU_CONFIG，只取这一个包：
 # 它是 view/status/include/29a_pon.js，状态→概览里自动多一张「光功率 + 端口速率」
 # 卡片，没有 xpon 配置时自己隐藏；数据源就是我们的 ponctl --json。
 # 同仓里的 luci-app-onu 是整套 ONU 管理界面（internet/iptv/voice），会和

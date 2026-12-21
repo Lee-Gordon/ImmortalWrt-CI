@@ -53,6 +53,12 @@ if [[ "${WRT_CONFIG^^}" == PON-* ]] && [ -f configs/common.config ]; then
 	fi
 	echo "post-defconfig: AN758x PON 栈齐全"
 
+	# 切回 Vantage 后上游 common.config 的 luci-theme-openonu 必须是关掉的。
+	if [ "${WRT_THEME:-}" != "openonu" ] && grep -q '^CONFIG_PACKAGE_luci-theme-openonu=y' .config; then
+		echo "::error::AN758x 仍有冗余主题 luci-theme-openonu 被选中（WRT_THEME=$WRT_THEME）"
+		exit 1
+	fi
+
 	# 内核固定用上游的测试版 7.4（configs/kernel-7.4.config -> CONFIG_TESTING_KERNEL=y）
 	if ! grep -q '^CONFIG_TESTING_KERNEL=y' .config; then
 		echo "::error::AN758x 未选中 CONFIG_TESTING_KERNEL=y（应为 Linux 7.4）"

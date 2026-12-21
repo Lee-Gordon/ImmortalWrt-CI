@@ -6,7 +6,7 @@
 # Receives WRT_CONFIG / WRT_TARGET via env.
 
 # OpenONU/AN758x（PON 光猫）：上游 configs/ 存在即视为该树。只保留 IP / 主题 /
-# 自定义包三类定制，其余配置与注入一律遵循上游（不再跑 Inject-PON / Inject-ITV）。
+# 自定义包三类定制，其余配置与注入一律遵循上游（不再跑旧 ponwrt 注入 / Inject-ITV）。
 AN758X=0
 [[ "${WRT_CONFIG^^}" == PON-* ]] && [ -f ./configs/common.config ] && AN758X=1
 if [ "$AN758X" = 1 ]; then echo "OpenONU/AN758x 树：只做 IP / 主题 / 自定义包定制"; fi
@@ -52,6 +52,11 @@ echo "CONFIG_PACKAGE_luci-theme-$WRT_THEME=y" >> ./.config
 if [ "$WRT_THEME" = "vantage" ]; then
 	echo "CONFIG_PACKAGE_luci-app-vantage=y" >> ./.config
 	echo "CONFIG_PACKAGE_luci-app-vantage-traffic=y" >> ./.config
+fi
+# 上游 common.config 会选 luci-theme-openonu；不用它时在 defconfig 前关掉，
+# 别让这个纯冗余主题继续编进镜像。
+if [ "$AN758X" = 1 ] && [ "$WRT_THEME" != "openonu" ]; then
+	sed -i 's/^CONFIG_PACKAGE_luci-theme-openonu=y$/# CONFIG_PACKAGE_luci-theme-openonu is not set/' ./.config
 fi
 
 # ---- apk feed = official (snapshots) ----
@@ -119,7 +124,7 @@ EOF
 chmod +x "$UDIR/98-ipv6-relay"
 fi
 
-# ---- AN758x: 默认主题（压过上游 openonu 主题的 99_luci-theme-openonu）----
+# ---- AN758x: 默认主题固定为 WRT_THEME（首启写 luci.main.mediaurlbase）----
 if [ "$AN758X" = 1 ]; then
 	cat > "$UDIR/999-luci-theme" <<EOF
 #!/bin/sh
@@ -181,16 +186,9 @@ case "$CFG_LC" in
 	bash "$GITHUB_WORKSPACE/Scripts/Inject-JDCLOUD.sh"
 	;;
 pon-*)
-	if [ "$AN758X" = 1 ]; then
-		# OpenONU/AN758x：PON 驱动/用户态/补丁全部由上游负责（package/pon +
-		# scripts/patch-feeds.py），这里只保留 IP / 主题 / 自定义包三项定制。
-		# 旧 ponwrt 专用的 Inject-PON 不再套用。
-		echo "AN758x: 跳过 Inject-PON（遵循上游）"
-	else
-		# 旧 ponwrt 树 —— 设备树/board.d/UBI 布局由上游负责，
-		# 这里只补两个小东西：概览温度（/sbin/tempinfo）和 hardware 页空值兜底。
-		bash "$GITHUB_WORKSPACE/Scripts/Inject-PON.sh"
-	fi
+	# OpenONU/AN758x：PON 驱动/用户态/补丁全部由上游负责（package/pon +
+	# scripts/patch-feeds.py），这里只保留 IP / 主题 / 自定义包三项定制。
+	echo "AN758x: PON 栈由上游提供，无额外注入"
 	;;
 *)
 	# 本仓库只维护 ARM 实机（rockchip / qualcommax）；ARMSR / x86 已整体移除。
