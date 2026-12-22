@@ -28,6 +28,7 @@ CONFIG_AIC8800_SDIO_BT_SUPPORT=y
 CONFIG_PACKAGE_kmod-r8169=y
 
 #--- honk: kernel BTF (ImmortalWrt generic config leaves it off) ---
+# CONFIG_KERNEL_DEBUG_INFO_REDUCED is not set
 CONFIG_KERNEL_DEBUG_INFO_BTF=y
 
 #--- honk runtime deps ---
